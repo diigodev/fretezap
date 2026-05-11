@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreteZap — Seu assistente de frete</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f11; --surface: #16181c; --surface2: #1e2127;
+    --border: #2a2d35; --green: #00e676; --green-dim: #00e67618;
+    --green-mid: #00e67633; --text: #e8eaf0; --text-dim: #6b7280;
+    --text-mid: #9ca3af; --user-bubble: #1a2f1a; --user-border: #00e67633;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+  .logo-icon { width: 38px; height: 38px; background: var(--green); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .logo-text { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; }
+  .logo-text span { color: var(--green); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  #chat { flex: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
+  #chat::-webkit-scrollbar { width: 4px; }
+  #chat::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .msg { display: flex; gap: 10px; animation: fadeUp .3s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .msg.user { flex-direction: row-reverse; }
+  .avatar { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; align-self: flex-end; }
+  .avatar.bot { background: var(--green); color: #000; font-weight: 700; font-family: 'Syne', sans-serif; }
+  .avatar.user { background: var(--surface2); border: 1px solid var(--border); font-size: 14px; }
+  .bubble { max-width: calc(100% - 80px); padding: 12px 16px; border-radius: 14px; font-size: 13.5px; line-height: 1.6; }
+  .msg.bot .bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .msg.user .bubble { background: var(--user-bubble); border: 1px solid var(--user-border); border-bottom-right-radius: 4px; }
+  .quote-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .quote-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+  .quote-card.best { border-color: var(--green); background: var(--green-dim); }
+  .carrier-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; }
+  .carrier-eta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .carrier-price { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; color: var(--green); }
+  .best-badge { font-size: 10px; background: var(--green); color: #000; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; font-size: 12px; cursor: pointer; color: var(--text-mid); transition: all .15s; font-family: 'DM Mono', monospace; }
+  .chip:hover { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+  .typing { display: flex; align-items: center; gap: 4px; padding: 14px 16px; }
+  .typing span { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: bounce 1.2s infinite; opacity: .6; }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0);opacity:.4} 40%{transform:translateY(-6px);opacity:1} }
+  #context-bar { display: none; padding: 8px 16px; background: var(--green-dim); border-bottom: 1px solid var(--green-mid); font-size: 11px; color: var(--green); gap: 8px; align-items: center; flex-shrink: 0; }
+  #context-bar.visible { display: flex; }
+  .ctx-tag { background: var(--green-mid); padding: 2px 8px; border-radius: 4px; }
+  .ctx-clear { margin-left: auto; cursor: pointer; opacity: .7; }
+  #input-area { padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface); display: flex; gap: 10px; align-items: flex-end; flex-shrink: 0; }
+  #user-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; resize: none; outline: none; max-height: 120px; line-height: 1.5; transition: border-color .2s; }
+  #user-input:focus { border-color: var(--green); }
+  #user-input::placeholder { color: var(--text-dim); }
+  #send-btn { width: 42px; height: 42px; background: var(--green); border: none; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: opacity .2s; }
+  #send-btn:hover { opacity: .85; }
+  #send-btn:disabled { opacity: .3; cursor: not-allowed; }
+  #send-btn svg { width: 18px; height: 18px; fill: #000; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon">📦</div>
+  <div>
+    <div class="logo-text">Frete<span>Zap</span></div>
+    <div style="font-size:10px;color:var(--text-dim)">assistente de frete inteligente</div>
+  </div>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+    <span style="font-size:11px;color:var(--text-dim)">online</span>
+    <div class="status-dot"></div>
+  </div>
+</header>
+
+<div id="context-bar">
+  📍 Contexto:&nbsp;<span id="ctx-text" class="ctx-tag"></span>
+  <span class="ctx-clear" onclick="clearContext()">✕</span>
+</div>
+
+<div id="chat"></div>
+
+<div id="input-area">
+  <textarea id="user-input" rows="1" placeholder="Ex: cotar 2kg de 01310-100 pra 20040-020..."></textarea>
+  <button id="send-btn" onclick="sendMessage()">
+    <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+  </button>
+</div>
+
+<script>
+const BACKEND_URL = "http://localhost:3000";
+let history = [];
+let context = {};
+let isLoading = false;
+
+function updateContextBar() {
+  const parts = [];
+  if (context.lastFromCep) parts.push(`origem: ${context.lastFromCep}`);
+  if (context.lastWeight) parts.push(`${context.lastWeight}kg`);
+  const bar = document.getElementById("context-bar");
+  const txt = document.getElementById("ctx-text");
+  if (parts.length) { txt.textContent = parts.join(" · "); bar.classList.add("visible"); }
+  else bar.classList.remove("visible");
+}
+
+function clearContext() { context = {}; updateContextBar(); }
+
+function renderQuote(data) {
+  const sorted = [...data.quotes].sort((a, b) => a.price - b.price);
+  let html = `<div style="font-size:13px;margin-bottom:8px">📦 <strong>${data.weight}</strong> · ${data.from} → ${data.to}</div><div class="quote-cards">`;
+  sorted.forEach(q => {
+    html += `<div class="quote-card ${q.best ? "best" : ""}">
+      <div style="font-size:22px;width:36px;text-align:center">${q.icon || "📦"}</div>
+      <div style="flex:1">
+        <div class="carrier-name">${q.carrier} ${q.best ? '<span class="best-badge">MELHOR</span>' : ""}</div>
+        <div class="carrier-eta">⏱ ${q.days}</div>
+      </div>
+      <div class="carrier-price">R$ ${parseFloat(q.price).toFixed(2).replace(".", ",")}</div>
+    </div>`;
+  });
+  html += `</div><div style="font-size:11px;color:#1D9E75;margin-top:8px">✓ Preços reais via Melhor Envio + SuperFrete</div>`;
+  return html;
+}
+
+function renderTrack(data) {
+  let html = `<div style="font-size:13px;margin-bottom:10px">🔍 <code style="color:var(--green)">${data.code}</code></div><div style="display:flex;flex-direction:column;gap:8px">`;
+  data.events.forEach((ev, i) => {
+    html += `<div style="display:flex;gap:10px">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+        <div style="width:10px;height:10px;border-radius:50%;background:${ev.done ? "var(--green)" : "var(--border)"};margin-top:2px"></div>
+        ${i < data.events.length - 1 ? '<div style="width:1px;flex:1;background:var(--border);min-height:16px"></div>' : ""}
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--text-dim)">${ev.date} · ${ev.location}</div>
+        <div style="font-size:13px;color:${ev.done ? "var(--text)" : "var(--text-dim)"}">${ev.status}</div>
+      </div>
+    </div>`;
+  });
+  return html + "</div>";
+}
+
+function renderChips(items) {
+  return '<div class="chips">' + items.map(i => `<span class="chip" onclick="sendChip(this)">${i}</span>`).join("") + "</div>";
+}
+
+function addMessage(role, content, isHtml = false) {
+  const chat = document.getElementById("chat");
+  const msg = document.createElement("div");
+  msg.className = `msg ${role}`;
+  const av = document.createElement("div");
+  av.className = `avatar ${role}`;
+  av.textContent = role === "bot" ? "FZ" : "👤";
+  const bub = document.createElement("div");
+  bub.className = "bubble";
+  if (isHtml) bub.innerHTML = content;
+  else bub.textContent = content;
+  msg.appendChild(av); msg.appendChild(bub);
+  chat.appendChild(msg); chat.scrollTop = chat.scrollHeight;
+  return bub;
+}
+
+function showTyping() {
+  const chat = document.getElementById("chat");
+  const msg = document.createElement("div");
+  msg.className = "msg bot"; msg.id = "typing-msg";
+  const av = document.createElement("div"); av.className = "avatar bot"; av.textContent = "FZ";
+  const bub = document.createElement("div"); bub.className = "bubble typing";
+  bub.innerHTML = "<span></span><span></span><span></span>";
+  msg.appendChild(av); msg.appendChild(bub);
+  chat.appendChild(msg); chat.scrollTop = chat.scrollHeight;
+}
+
+function removeTyping() { document.getElementById("typing-msg")?.remove(); }
+function sendChip(el) { document.getElementById("user-input").value = el.textContent; sendMessage(); }
+
+async function sendMessage() {
+  if (isLoading) return;
+  const input = document.getElementById("user-input");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ""; input.style.height = "auto";
+  addMessage("user", text);
+  history.push({ role: "user", content: text });
+  isLoading = true;
+  document.getElementById("send-btn").disabled = true;
+  showTyping();
+  try {
+    const res = await fetch(`${BACKEND_URL}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: history, context }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    removeTyping();
+    if (data.newContext) { context = { ...context, ...data.newContext }; updateContextBar(); }
+    history.push({ role: "assistant", content: data.text || "" });
+    let html = "";
+    if (data.text) html += `<span>${data.text}</span>`;
+    if (data.type === "quote" && data.data) html += renderQuote(data.data);
+    if (data.type === "track" && data.data) html += renderTrack(data.data);
+    if (data.chips) html += renderChips(data.chips);
+    if (html) addMessage("bot", html, true);
+    else addMessage("bot", data.text || "Algo deu errado.");
+  } catch (err) {
+    removeTyping();
+    addMessage("bot", "⚠️ Backend offline. Certifique-se que o servidor está rodando em localhost:3000");
+  }
+  isLoading = false;
+  document.getElementById("send-btn").disabled = false;
+}
+
+document.getElementById("user-input").addEventListener("input", function () {
+  this.style.height = "auto";
+  this.style.height = Math.min(this.scrollHeight, 120) + "px";
+});
+document.getElementById("user-input").addEventListener("keydown", function (e) {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+window.addEventListener("load", () => {
+  setTimeout(() => {
+    const html = `Olá! 👋 Sou o <strong>FreteZap</strong>, seu assistente de frete inteligente.<br><br>
+Coto fretes reais via <strong>Melhor Envio + SuperFrete</strong> e rastreio encomendas — tudo no chat.
+${renderChips(["Cotar frete agora", "Rastrear encomenda", "Qual transportadora é mais barata?"])}`;
+    addMessage("bot", html, true);
+  }, 400);
+});
+</script>
+</body>
+</html>
